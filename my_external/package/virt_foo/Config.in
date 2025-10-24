@@ -1,0 +1,4 @@
+config BR2_PACKAGE_VIRT_FOO
+    bool "virt foo kernel module"
+    help
+        Build and install the out-of-tree 'virt foo' kernel module.

@@ -1,0 +1,3 @@
+menu "My external packages"
+    source "$BR2_EXTERNAL_MY_EXTERNAL_PATH/package/virt_foo/Config.in"
+endmenu
