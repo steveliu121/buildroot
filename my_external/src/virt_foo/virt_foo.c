@@ -101,76 +101,35 @@ static irqreturn_t vf_irq_handler(int irq, void *data)
     return IRQ_HANDLED;
 }
 
-#include <linux/of_address.h>
-#include <linux/of_irq.h>
-#include <linux/irqdomain.h>
-#include <linux/irq.h>
-#include <linux/io.h>
-
 static int vf_probe(struct platform_device *pdev)
 {
     struct device *dev = &pdev->dev;
-    struct resource res;
+    struct resource *res;
+	int irq;
     struct virt_foo *vf;
     int ret;
-	struct device_node *np = dev->of_node;
-	struct of_phandle_args irq_data;
-	int irq;
 
-	ret = of_address_to_resource(np, 0, &res);
-	if (ret) {
-		dev_err(dev, "of_address_to_resource failed:%d\n", ret);
-		return ret;
-	}
-
-	dev_info(dev, "reg base=0x%pa, size=0x%pa\n", &res.start, &res.end);
-
-
-    /* res = platform_get_resource(pdev, IORESOURCE_MEM, 0); */
-    /* if (!res) */
-    /*     return -ENOMEM; */
+    res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+    if (!res)
+        return -ENOMEM;
 
     vf = devm_kzalloc(dev, sizeof(*vf), GFP_KERNEL);
     if (!vf)
         return -ENOMEM;
 
     vf->dev = dev;
-    vf->base = devm_ioremap(dev, res.start, resource_size(&res));
+    vf->base = devm_ioremap(dev, res->start, resource_size(res));
     if (!vf->base)
         return -EINVAL;
 
-    /* res = platform_get_resource(pdev, IORESOURCE_IRQ, 0); */
-    /* if (res) { */
-    /* dev_info(dev, "%s %d\n", __func__, __LINE__); */
-    /*     ret = devm_request_irq(dev, res->start, vf_irq_handler, */
-    /*                    IRQF_TRIGGER_HIGH, "vf_irq", vf); */
-    /*     if (ret < 0) { */
-    /*         dev_err(dev, "Failed to request IRQ %d\n", ret); */
-    /*         return ret; */
-    /*     } */
-    /* } */
+    irq = platform_get_irq(pdev, 0);
+    if (irq < 0)
+		return -ENXIO;
 
-    /* platform_set_drvdata(pdev, vf); */
-
-
-	ret = of_irq_parse_one(np, 0, &irq_data);
-	if (ret) {
-		dev_err(dev, "of_irq_parse_one failed:%d\n", ret);
-		return ret;
-	}
-	dev_info(dev, "irq spec: phandle=%pOF args=%*d\n",
-			irq_data.np, irq_data.args_count, irq_data.args[0]);
-
-	irq = irq_create_of_mapping(&irq_data);
-	if (irq <= 0) {
-		dev_err(dev, "irq_create_of_mapping failed:%d\n", irq);
-		return -EINVAL;
-	}
-	dev_info(dev, "mapped virq=%d\n", irq);
-
-	ret = devm_request_irq(dev, irq, vf_irq_handler, 0, dev_name(dev), vf);
-	if (ret) {
-		dev_err(dev, "request_irq failed:%d\n", ret);
+	ret = devm_request_irq(dev, irq, vf_irq_handler,
+				   IRQF_TRIGGER_HIGH, "vf_irq", vf);
+	if (ret < 0) {
+		dev_err(dev, "Failed to request IRQ %d\n", ret);
 		return ret;
 	}
 
